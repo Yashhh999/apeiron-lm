@@ -1,0 +1,8 @@
+# Core
+torch>=2.4
+
+# Optional: real HuggingFace streaming text (--dataset hf)
+datasets>=2.14.0
+
+# Optional: TensorBoard telemetry (enabled by default when installed)
+tensorboard>=2.13.0
