@@ -94,6 +94,66 @@ python scripts/smoke_tpu_v5e.py --full
 bash scripts/run_tpu_v5e.sh
 ```
 
+## Colab TPU v5e-1
+
+Colab’s free TPU runtime is now `v5e-1` (16 GB HBM).  Select
+**Runtime → Change runtime type → TPU v5e-1**, then run this single cell.
+It clones the public source mirror, installs a matched PyTorch 2.8 stack in a
+local venv (Colab’s default TPU Python/XLA packages are not pinned), runs the
+full 126M smoke test, and launches a 1.5 h / 75M-token run in the background.
+
+```bash
+%%bash
+set -euo pipefail
+REPO=/content/apeiron-lm
+if [ ! -d "$REPO/.git" ]; then
+  git clone -q https://github.com/Yashhh999/apeiron-lm.git "$REPO"
+fi
+cd "$REPO"
+
+OUT_DIR=runs/colab_tpu
+BATCH_SIZE=${BATCH_SIZE:-8}
+mkdir -p "$OUT_DIR"
+if [ -f "$OUT_DIR/train.pid" ] && kill -0 "$(cat "$OUT_DIR/train.pid")" 2>/dev/null; then
+  echo "[colab] training already running (pid $(cat "$OUT_DIR/train.pid"))"
+  exit 0
+fi
+
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -q --upgrade pip
+python -m pip install -q "torch==2.8.0+cpu" --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -q "torch_xla[tpu]==2.8.0" -f https://storage.googleapis.com/libtpu-releases/index.html
+python -m pip install -q "datasets>=2.20" "huggingface_hub>=0.23"
+
+export PJRT_DEVICE=TPU
+python - <<'PY'
+import torch, torch_xla
+import torch_xla.core.xla_model as xm
+d = xm.xla_device()
+hw = xm.xla_device_hw(d)
+print(f"[colab] torch={torch.__version__} xla={torch_xla.__version__} device={d} hw={hw}")
+assert "TPU" in hw.upper(), f"not a TPU runtime: {hw}"
+PY
+
+python scripts/smoke_tpu_v5e.py --full --batch-size "$BATCH_SIZE"
+
+export OUT_DIR BATCH_SIZE MAX_HOURS=1.5 MAX_TOKENS=75000000
+nohup bash scripts/run_tpu_v5e.sh >"$OUT_DIR/launcher.log" 2>&1 &
+echo $! >"$OUT_DIR/train.pid"
+sleep 5
+echo "[colab] training pid=$(cat "$OUT_DIR/train.pid")"
+echo "[colab] monitor: tail -f $PWD/$OUT_DIR/train.log"
+tail -n 20 "$OUT_DIR/train.log" 2>/dev/null || true
+```
+
+If the smoke test reports `RESOURCE_EXHAUSTED`, rerun with `BATCH_SIZE=4`;
+everything else stays the same.  Colab disconnects end the runtime and the
+background process, so download `runs/colab_tpu/final.pt` after the run.
+
+---
+
+
 The default model starts with **3.8 M parameters** (4 layers, `d_model=256`),
 grows to 8 layers / `d_model=768` by plan, and uses byte-level tokens (vocab 256)
 so no tokenizer download is required.  `trainer_one_pass.py --help` lists all
