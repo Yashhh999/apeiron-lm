@@ -111,8 +111,10 @@ if [ ! -d "$REPO/.git" ]; then
 fi
 cd "$REPO"
 
-OUT_DIR=runs/colab_tpu
+OUT_DIR=${OUT_DIR:-runs/colab_tpu}
 BATCH_SIZE=${BATCH_SIZE:-8}
+MAX_HOURS=${MAX_HOURS:-1.5}
+MAX_TOKENS=${MAX_TOKENS:-75000000}
 mkdir -p "$OUT_DIR"
 if [ -f "$OUT_DIR/train.pid" ] && kill -0 "$(cat "$OUT_DIR/train.pid")" 2>/dev/null; then
   echo "[colab] training already running (pid $(cat "$OUT_DIR/train.pid"))"
@@ -138,7 +140,7 @@ PY
 
 python scripts/smoke_tpu_v5e.py --full --batch-size "$BATCH_SIZE"
 
-export OUT_DIR BATCH_SIZE MAX_HOURS=1.5 MAX_TOKENS=75000000
+export OUT_DIR BATCH_SIZE MAX_HOURS MAX_TOKENS
 nohup bash scripts/run_tpu_v5e.sh >"$OUT_DIR/launcher.log" 2>&1 &
 echo $! >"$OUT_DIR/train.pid"
 sleep 5
