@@ -100,17 +100,21 @@ Colab’s free TPU runtime is now `v5e-1` (16 GB HBM).  Select
 **Runtime → Change runtime type → TPU v5e-1**, then run this single cell.
 It clones the public source mirror, installs a matched PyTorch 2.8 stack into
 Colab's existing Python 3.13 interpreter (no `venv`: Colab has no `ensurepip`,
-and `torch_xla` needs the same interpreter that owns the TPU runtime), runs the
-full 126M smoke test, and launches a 1.5 h / 75M-token run in the background.
+and `torch_xla` needs the same interpreter that owns the TPU runtime), removes
+Colab's incompatible `torch-tpu` backend plugin, runs the full 126M smoke test,
+and launches a 1.5 h / 75M-token run in the background.
 
 ```bash
 %%bash
 set -euo pipefail
 REPO=/content/apeiron-lm
+rm -rf "$REPO/.venv"
 if [ ! -d "$REPO/.git" ]; then
+  rm -rf "$REPO"
   git clone -q https://github.com/Yashhh999/apeiron-lm.git "$REPO"
 fi
 cd "$REPO"
+git pull -q --ff-only || true
 
 OUT_DIR=${OUT_DIR:-runs/colab_tpu}
 BATCH_SIZE=${BATCH_SIZE:-8}
@@ -123,7 +127,11 @@ if [ -f "$OUT_DIR/train.pid" ] && kill -0 "$(cat "$OUT_DIR/train.pid")" 2>/dev/n
 fi
 
 export PJRT_DEVICE=TPU
+export TORCH_DEVICE_BACKEND_AUTOLOAD=${TORCH_DEVICE_BACKEND_AUTOLOAD:-0}
 python -m pip install -q --upgrade pip
+# Colab ships torch-tpu 0.2.0, which auto-registers as a torch device backend and
+# breaks `import torch` once torch is down-pinned for PyTorch/XLA. Remove it.
+python -m pip uninstall -y -q torch-tpu torch_tpu >/dev/null 2>&1 || true
 python -m pip install -q --no-cache-dir "torch==2.8.0+cpu" --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -q --no-cache-dir "torch_xla[tpu]==2.8.0" -f https://storage.googleapis.com/libtpu-releases/index.html
 
