@@ -33,7 +33,7 @@ def mark_step(device: Any) -> None:
 
 
 def empty_cache(device: Any) -> None:
-    """Release the CUDA caching allocator; XLA has no equivalent call."""
+    """Release the CUDA caching allocator; XLA/TPU have no equivalent call."""
     if is_xla(device):
         return
     try:
@@ -76,12 +76,18 @@ def memory_info(device: Any) -> dict:
 
 
 def autocast_context(device: Any, dtype: torch.dtype, enabled: bool):
-    """Autocast for XLA or CUDA, or a null context when disabled."""
+    """Autocast for XLA, TPU, or CUDA, or a null context when disabled."""
     if not enabled:
         return contextlib.nullcontext()
     if is_xla(device):
         return torch.autocast("xla", dtype=dtype)
-    if torch.cuda.is_available() and torch.device(device).type == "cuda":
+    try:
+        dev_type = torch.device(device).type
+    except Exception:
+        dev_type = "cpu"
+    if dev_type == "tpu":
+        return torch.autocast("tpu", dtype=dtype)
+    if torch.cuda.is_available() and dev_type == "cuda":
         return torch.autocast("cuda", dtype=dtype)
     return contextlib.nullcontext()
 
