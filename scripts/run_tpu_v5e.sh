@@ -7,10 +7,17 @@
 #
 # Run from the repository root after tpu_v5e_bootstrap.sh:
 #   source .venv/bin/activate && bash scripts/run_tpu_v5e.sh
+# On Colab there is no venv (system packages are used); pass VENV_DIR= to skip
+# the activation step instead:
+#   VENV_DIR= python -m pip install ... && VENV_DIR= bash scripts/run_tpu_v5e.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-source "${VENV_DIR:-.venv}/bin/activate"
+VENV_DIR=${VENV_DIR-.venv}
+if [ -n "$VENV_DIR" ] && [ -f "$VENV_DIR/bin/activate" ]; then
+  # shellcheck disable=SC1091
+  source "$VENV_DIR/bin/activate"
+fi
 
 export PJRT_DEVICE=TPU
 export TOKENIZERS_PARALLELISM=false
