@@ -1,4 +1,4 @@
----
+﻿---
 license: apache-2.0
 library_name: pytorch
 tags:
@@ -98,8 +98,9 @@ bash scripts/run_tpu_v5e.sh
 
 Colab’s free TPU runtime is now `v5e-1` (16 GB HBM).  Select
 **Runtime → Change runtime type → TPU v5e-1**, then run this single cell.
-It clones the public source mirror, installs a matched PyTorch 2.8 stack in a
-local venv (Colab’s default TPU Python/XLA packages are not pinned), runs the
+It clones the public source mirror, installs a matched PyTorch 2.8 stack into
+Colab's existing Python 3.13 interpreter (no `venv`: Colab has no `ensurepip`,
+and `torch_xla` needs the same interpreter that owns the TPU runtime), runs the
 full 126M smoke test, and launches a 1.5 h / 75M-token run in the background.
 
 ```bash
@@ -121,14 +122,11 @@ if [ -f "$OUT_DIR/train.pid" ] && kill -0 "$(cat "$OUT_DIR/train.pid")" 2>/dev/n
   exit 0
 fi
 
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -q --upgrade pip
-python -m pip install -q "torch==2.8.0+cpu" --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -q "torch_xla[tpu]==2.8.0" -f https://storage.googleapis.com/libtpu-releases/index.html
-python -m pip install -q "datasets>=2.20" "huggingface_hub>=0.23"
-
 export PJRT_DEVICE=TPU
+python -m pip install -q --upgrade pip
+python -m pip install -q --no-cache-dir "torch==2.8.0+cpu" --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -q --no-cache-dir "torch_xla[tpu]==2.8.0" -f https://storage.googleapis.com/libtpu-releases/index.html
+
 python - <<'PY'
 import torch, torch_xla
 import torch_xla.core.xla_model as xm
@@ -140,7 +138,7 @@ PY
 
 python scripts/smoke_tpu_v5e.py --full --batch-size "$BATCH_SIZE"
 
-export OUT_DIR BATCH_SIZE MAX_HOURS MAX_TOKENS
+export OUT_DIR BATCH_SIZE MAX_HOURS MAX_TOKENS VENV_DIR=
 nohup bash scripts/run_tpu_v5e.sh >"$OUT_DIR/launcher.log" 2>&1 &
 echo $! >"$OUT_DIR/train.pid"
 sleep 5
