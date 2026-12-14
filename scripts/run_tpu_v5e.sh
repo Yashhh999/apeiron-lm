@@ -22,6 +22,9 @@ fi
 export PJRT_DEVICE=TPU
 export TOKENIZERS_PARALLELISM=false
 export TF_CPP_MIN_LOG_LEVEL=${TF_CPP_MIN_LOG_LEVEL:-2}
+# Colab ships torch-tpu, which auto-loads as a torch device backend and breaks
+# import torch under a down-pinned torch.  Autoload off by default.
+export TORCH_DEVICE_BACKEND_AUTOLOAD=${TORCH_DEVICE_BACKEND_AUTOLOAD:-0}
 
 OUT_DIR=${OUT_DIR:-runs/125m_tpu_v5e}
 MODEL_DIM=${MODEL_DIM:-1024}
@@ -39,6 +42,7 @@ export HF_DATASET
 mkdir -p "$OUT_DIR"
 
 # Refuse to burn TPU time on a silent synthetic-data fallback.
+echo "[run] preflight: checking HF stream ${HF_DATASET}"
 python - <<'PY'
 import os
 from datasets import load_dataset
